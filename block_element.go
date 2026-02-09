@@ -173,13 +173,14 @@ const (
 //
 // More Information: https://api.slack.com/reference/messaging/block-elements#button
 type ButtonBlockElement struct {
-	Type     MessageElementType       `json:"type,omitempty"`
-	Text     *TextBlockObject         `json:"text"`
-	ActionID string                   `json:"action_id,omitempty"`
-	URL      string                   `json:"url,omitempty"`
-	Value    string                   `json:"value,omitempty"`
-	Confirm  *ConfirmationBlockObject `json:"confirm,omitempty"`
-	Style    Style                    `json:"style,omitempty"`
+	Type               MessageElementType       `json:"type,omitempty"`
+	Text               *TextBlockObject         `json:"text"`
+	ActionID           string                   `json:"action_id,omitempty"`
+	URL                string                   `json:"url,omitempty"`
+	Value              string                   `json:"value,omitempty"`
+	Confirm            *ConfirmationBlockObject `json:"confirm,omitempty"`
+	Style              Style                    `json:"style,omitempty"`
+	AccessibilityLabel string                   `json:"accessibility_label,omitempty"`
 }
 
 // ElementType returns the type of the element

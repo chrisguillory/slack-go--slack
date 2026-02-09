@@ -10,6 +10,7 @@ type RichTextBlock struct {
 	Type     MessageBlockType  `json:"type"`
 	BlockID  string            `json:"block_id,omitempty"`
 	Elements []RichTextElement `json:"elements"`
+	Text     string            `json:"text,omitempty"` // used by raw_text table cells
 }
 
 func (b RichTextBlock) BlockType() MessageBlockType {
@@ -25,6 +26,7 @@ func (e *RichTextBlock) UnmarshalJSON(b []byte) error {
 	var raw struct {
 		Type        MessageBlockType  `json:"type"`
 		BlockID     string            `json:"block_id"`
+		Text        string            `json:"text"`
 		RawElements []json.RawMessage `json:"elements"`
 	}
 	if string(b) == "{}" {
@@ -67,6 +69,7 @@ func (e *RichTextBlock) UnmarshalJSON(b []byte) error {
 		Type:     raw.Type,
 		BlockID:  raw.BlockID,
 		Elements: elems,
+		Text:     raw.Text,
 	}
 	return nil
 }
@@ -292,10 +295,14 @@ type RichTextSectionElement interface {
 }
 
 type RichTextSectionTextStyle struct {
-	Bold   bool `json:"bold,omitempty"`
-	Italic bool `json:"italic,omitempty"`
-	Strike bool `json:"strike,omitempty"`
-	Code   bool `json:"code,omitempty"`
+	Bold            bool `json:"bold,omitempty"`
+	Italic          bool `json:"italic,omitempty"`
+	Strike          bool `json:"strike,omitempty"`
+	Code            bool `json:"code,omitempty"`
+	Underline       bool `json:"underline,omitempty"`
+	Highlight       bool `json:"highlight,omitempty"`
+	ClientHighlight bool `json:"client_highlight,omitempty"`
+	Unlink          bool `json:"unlink,omitempty"`
 }
 
 type RichTextSectionTextElement struct {
@@ -374,10 +381,11 @@ func NewRichTextSectionEmojiElement(name string, skinTone int, style *RichTextSe
 }
 
 type RichTextSectionLinkElement struct {
-	Type  RichTextSectionElementType `json:"type"`
-	URL   string                     `json:"url"`
-	Text  string                     `json:"text,omitempty"`
-	Style *RichTextSectionTextStyle  `json:"style,omitempty"`
+	Type   RichTextSectionElementType `json:"type"`
+	URL    string                     `json:"url"`
+	Text   string                     `json:"text,omitempty"`
+	Unsafe bool                       `json:"unsafe,omitempty"`
+	Style  *RichTextSectionTextStyle  `json:"style,omitempty"`
 }
 
 func (r RichTextSectionLinkElement) RichTextSectionElementType() RichTextSectionElementType {
@@ -414,6 +422,7 @@ func NewRichTextSectionTeamElement(teamID string, style *RichTextSectionTextStyl
 type RichTextSectionUserGroupElement struct {
 	Type        RichTextSectionElementType `json:"type"`
 	UsergroupID string                     `json:"usergroup_id"`
+	Style       *RichTextSectionTextStyle  `json:"style,omitempty"`
 }
 
 func (r RichTextSectionUserGroupElement) RichTextSectionElementType() RichTextSectionElementType {
@@ -433,6 +442,7 @@ type RichTextSectionDateElement struct {
 	Format    string                     `json:"format"`
 	URL       *string                    `json:"url,omitempty"`
 	Fallback  *string                    `json:"fallback,omitempty"`
+	Style     *RichTextSectionTextStyle  `json:"style,omitempty"`
 }
 
 func (r RichTextSectionDateElement) RichTextSectionElementType() RichTextSectionElementType {
@@ -452,6 +462,7 @@ func NewRichTextSectionDateElement(timestamp int64, format string, url *string, 
 type RichTextSectionBroadcastElement struct {
 	Type  RichTextSectionElementType `json:"type"`
 	Range string                     `json:"range"`
+	Style *RichTextSectionTextStyle  `json:"style,omitempty"`
 }
 
 func (r RichTextSectionBroadcastElement) RichTextSectionElementType() RichTextSectionElementType {
@@ -468,6 +479,7 @@ func NewRichTextSectionBroadcastElement(rangeStr string) *RichTextSectionBroadca
 type RichTextSectionColorElement struct {
 	Type  RichTextSectionElementType `json:"type"`
 	Value string                     `json:"value"`
+	Style *RichTextSectionTextStyle  `json:"style,omitempty"`
 }
 
 func (r RichTextSectionColorElement) RichTextSectionElementType() RichTextSectionElementType {
@@ -491,7 +503,10 @@ func (r RichTextSectionUnknownElement) RichTextSectionElementType() RichTextSect
 }
 
 // RichTextQuote represents rich_text_quote element type.
-type RichTextQuote RichTextSection
+type RichTextQuote struct {
+	RichTextSection
+	Border int `json:"border,omitempty"`
+}
 
 // RichTextElementType returns the type of the Element
 func (s *RichTextQuote) RichTextElementType() RichTextElementType {
@@ -499,12 +514,20 @@ func (s *RichTextQuote) RichTextElementType() RichTextElementType {
 }
 
 func (s *RichTextQuote) UnmarshalJSON(b []byte) error {
-	// reusing the RichTextSection struct, as it's the same as RichTextQuote.
 	var rts RichTextSection
 	if err := json.Unmarshal(b, &rts); err != nil {
 		return err
 	}
-	*s = RichTextQuote(rts)
+	var standalone struct {
+		Border int `json:"border"`
+	}
+	if err := json.Unmarshal(b, &standalone); err != nil {
+		return err
+	}
+	*s = RichTextQuote{
+		RichTextSection: rts,
+		Border:          standalone.Border,
+	}
 	s.Type = RTEQuote
 	return nil
 }
